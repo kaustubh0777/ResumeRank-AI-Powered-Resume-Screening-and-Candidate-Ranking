@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Rank resumes against a job description with AI.">
+  <title>ResumeRank</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%230f6b57' d='M1 9h4v6H1zM6 5h4v10H6zM11 1h4v14h-4z'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <h1>ResumeRank</h1>
+    <p>Add a job description and some resumes to get a ranked shortlist.</p>
+  </header>
+
+  <main>
+    <form id="form">
+      <label for="job">Job description</label>
+      <textarea id="job" rows="14" minlength="50" maxlength="20000" required
+        placeholder="Paste the full job description"></textarea>
+
+      <label for="files">Resumes</label>
+      <div id="drop">
+        <input id="files" type="file" accept=".pdf,.docx" multiple>
+        <p>Choose files or drop them here. PDF or DOCX, up to 5 MB each.</p>
+      </div>
+      <ul id="file-list"></ul>
+
+      <div id="access" hidden>
+        <label for="code">Access code</label>
+        <input id="code" type="password" autocomplete="off">
+      </div>
+
+      <button id="submit" type="submit">Rank resumes</button>
+      <p class="note">Resumes are sent to Groq for analysis. This app does not store them.</p>
+    </form>
+
+    <section aria-label="Results">
+      <p id="status" role="status"></p>
+      <div id="job-summary" hidden></div>
+      <div id="toolbar" hidden>
+        <h2>Ranking</h2>
+        <button id="export" type="button" class="secondary">Download CSV</button>
+      </div>
+      <ol id="results"></ol>
+      <ul id="errors"></ul>
+      <p id="empty">Your ranked candidates will appear here.</p>
+      <p id="disclaimer" class="note" hidden>AI scores can be wrong. Read each resume before deciding.</p>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+const $ = (id) => document.getElementById(id);
+const MAX_BYTES = 5 * 1024 * 1024;
+let files = [];
+let results = [];
+let running = false;
+
+// Text from resumes is always set with textContent, never as HTML.
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function setStatus(text, bad = false) {
+  $("status").textContent = text;
+  $("status").classList.toggle("bad", bad);
+}
+
+function addFiles(list) {
+  if (running) return;
+  const rejected = [];
+  for (const file of list) {
+    if (!/\.(pdf|docx)$/i.test(file.name)) rejected.push(`${file.name} is not a PDF or DOCX`);
+    else if (file.size > MAX_BYTES) rejected.push(`${file.name} is larger than 5 MB`);
+    else if (!files.some((f) => f.name === file.name && f.size === file.size)) files.push(file);
+  }
+  setStatus(rejected.join(". "), true);
+  renderFiles();
+}
+
+function renderFiles() {
+  $("file-list").replaceChildren(...files.map((file) => {
+    const item = el("li", null);
+    const remove = el("button", "Remove", "remove");
+    remove.type = "button";
+    remove.disabled = running;
+    remove.setAttribute("aria-label", `Remove ${file.name}`);
+    remove.onclick = () => { files = files.filter((f) => f !== file); renderFiles(); };
+    item.append(el("span", file.name), remove);
+    return item;
+  }));
+}
+
+async function api(path, options) {
+  options.headers = { ...options.headers, "X-Access-Code": encodeURIComponent($("code").value) };
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("Could not reach the server.");
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = body && typeof body.detail === "string" ? body.detail : "Request failed. Please try again.";
+    throw new Error(detail);
+  }
+  return body;
+}
+
+function renderJob(job) {
+  const facts = [];
+  if (job.minimum_experience != null) facts.push(`${job.minimum_experience}+ years experience`);
+  if (job.required_skills.length) facts.push(`Required: ${job.required_skills.join(", ")}`);
+  $("job-summary").replaceChildren(el("h2", job.role), el("p", facts.join(". "), "meta"));
+  $("job-summary").hidden = false;
+}
+
+function renderResults() {
+  results.sort((a, b) => b.score - a.score);
+  $("results").replaceChildren(...results.map((r, index) => {
+    const item = el("li");
+    const score = el("div", `${Math.round(r.score)}%`, "score");
+    score.append(el("small", `Rank ${index + 1}`));
+
+    const body = el("div");
+    const meta = [r.email, r.phone];
+    if (r.total_experience_years != null) meta.push(`${r.total_experience_years} years experience`);
+    if (r.experience_met != null) meta.push(r.experience_met ? "Meets experience requirement" : "Below experience requirement");
+    body.append(
+      el("h3", r.name || r.file),
+      el("p", meta.filter(Boolean).join(" | "), "meta"),
+      el("p", r.verdict),
+    );
+    for (const [label, skills] of [["Matches", r.matching_skills], ["Missing", r.missing_skills]]) {
+      if (!skills.length) continue;
+      const line = el("p");
+      line.append(el("strong", `${label}: `), skills.join(", "));
+      body.append(line);
+    }
+    body.append(el("p", r.file, "meta"));
+    item.append(score, body);
+    return item;
+  }));
+  $("toolbar").hidden = $("disclaimer").hidden = !results.length;
+}
+
+function setRunning(value) {
+  running = value;
+  for (const id of ["submit", "files", "job", "export"]) $(id).disabled = value;
+  renderFiles();
+}
+
+$("form").onsubmit = async (event) => {
+  event.preventDefault();
+  if (running) return;
+  if (!files.length) return setStatus("Add at least one resume.", true);
+
+  results = [];
+  renderResults();
+  $("errors").replaceChildren();
+  $("job-summary").hidden = $("empty").hidden = true;
+  setRunning(true);
+  try {
+    setStatus("Reading the job description...");
+    const job = await api("/api/job", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: $("job").value.trim() }),
+    });
+    renderJob(job);
+
+    // One at a time keeps us inside Groq's rate limits and shows progress.
+    for (const [index, file] of files.entries()) {
+      setStatus(`Checking resume ${index + 1} of ${files.length}...`);
+      const form = new FormData();
+      form.append("job", JSON.stringify(job));
+      form.append("file", file);
+      try {
+        results.push({ ...(await api("/api/evaluate", { method: "POST", body: form })), file: file.name });
+        renderResults();
+      } catch (error) {
+        $("errors").append(el("li", `${file.name}: ${error.message}`));
+      }
+    }
+    setStatus(`Done. Ranked ${results.length} of ${files.length} resumes.`);
+  } catch (error) {
+    setStatus(error.message, true);
+  } finally {
+    setRunning(false);
+  }
+};
+
+$("files").onchange = (event) => { addFiles(event.target.files); event.target.value = ""; };
+$("drop").ondragover = (event) => { event.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (event) => {
+  event.preventDefault();
+  $("drop").classList.remove("over");
+  addFiles(event.dataTransfer.files);
+};
+
+$("export").onclick = () => {
+  const cell = (value) => {
+    let text = String(value ?? "");
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`; // stop spreadsheets running it as a formula
+    return `"${text.replaceAll('"', '""')}"`;
+  };
+  const rows = [["Rank", "Name", "Score", "Email", "Phone", "Years", "Matching skills", "Missing skills", "Verdict", "File"]];
+  results.forEach((r, i) => rows.push([
+    i + 1, r.name, r.score, r.email, r.phone, r.total_experience_years,
+    r.matching_skills.join("; "), r.missing_skills.join("; "), r.verdict, r.file,
+  ]));
+  const csv = "﻿" + rows.map((row) => row.map(cell).join(",")).join("\r\n");
+  const link = el("a");
+  link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+  link.download = "resume-ranking.csv";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+
+fetch("/api/config").then((r) => r.json()).then((config) => {
+  $("access").hidden = !config.access_code_required;
+}).catch(() => {});
