@@ -1,5 +1,7 @@
 # ResumeRank
 
+**Live demo:** https://resumerank-ai-three.vercel.app
+
 Rank resumes against a job description with an LLM. Paste a job description, upload PDF or DOCX resumes, and get a ranked list with scores, matching skills, missing skills and a short verdict for each candidate.
 
 **Stack:** FastAPI, Groq (`openai/gpt-oss-120b`), Pydantic, plain HTML/CSS/JavaScript
