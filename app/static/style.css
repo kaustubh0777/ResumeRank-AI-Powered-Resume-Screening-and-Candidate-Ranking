@@ -1,5 +1,6 @@
 :root {
   color-scheme: light dark;
+  view-transition-name: none; /* only result cards animate, not the whole page */
   --bg: light-dark(#e9eef6, #0e1528);
   --panel: light-dark(#fff, #18213a);
   --well: light-dark(#f5f7fb, #111a30);
