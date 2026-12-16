@@ -3,7 +3,6 @@ import io
 import json
 import os
 import zipfile
-from functools import lru_cache
 from pathlib import Path
 
 from docx import Document
@@ -46,17 +45,18 @@ class Evaluation(BaseModel):
     verdict: str
 
 
-@lru_cache
-def get_client() -> Groq:
-    # The SDK waits and retries by itself when Groq answers 429 (rate limit).
-    return Groq(api_key=os.environ["GROQ_API_KEY"], max_retries=2, timeout=60)
-
-
-def ask_json(system: str, user: str, schema: type[BaseModel]):
+def ask_json(system: str, user: str, schema: type[BaseModel], api_key: str):
     """Ask the model for JSON and validate it, retrying once on bad output."""
+    # One client per call, so a visitor's key is never shared or kept.
+    # The SDK waits and retries by itself when Groq answers 429 (rate limit).
+    with Groq(api_key=api_key, max_retries=2, timeout=60) as client:
+        return _ask_json(client, system, user, schema)
+
+
+def _ask_json(client: Groq, system: str, user: str, schema: type[BaseModel]):
     for _ in range(2):
         try:
-            response = get_client().chat.completions.create(
+            response = client.chat.completions.create(
                 model=MODEL,
                 temperature=0,
                 messages=[
@@ -74,7 +74,7 @@ def ask_json(system: str, user: str, schema: type[BaseModel]):
     raise ModelOutputError("The AI model returned an unusable answer. Please try again.")
 
 
-def parse_job(text: str) -> JobDescription:
+def parse_job(text: str, api_key: str) -> JobDescription:
     system = f"""You are an expert HR assistant. Extract structured information from a job description.
 
 Return ONLY valid JSON matching this schema (fill it in, do not return the schema itself):
@@ -83,10 +83,10 @@ Return ONLY valid JSON matching this schema (fill it in, do not return the schem
 If minimum experience is not mentioned, return null.
 If information for a list is missing, return an empty list.
 Do not invent information."""
-    return ask_json(system, f"Analyze this job description:\n\n{text}", JobDescription)
+    return ask_json(system, f"Analyze this job description:\n\n{text}", JobDescription, api_key)
 
 
-def evaluate_resume(job: JobDescription, resume_text: str) -> Evaluation:
+def evaluate_resume(job: JobDescription, resume_text: str, api_key: str) -> Evaluation:
     system = f"""You are an expert HR recruiter. Compare a candidate's resume with a job description.
 
 Return ONLY valid JSON matching this schema (fill it in, do not return the schema itself):
@@ -108,7 +108,7 @@ Rules:
 <resume>
 {resume_text}
 </resume>"""
-    return ask_json(system, user, Evaluation)
+    return ask_json(system, user, Evaluation, api_key)
 
 
 def _read_pdf(data: bytes) -> str:

@@ -14,6 +14,10 @@ Rank resumes against a job description with an LLM. Paste a job description, upl
 
 The app has no database and does not store resumes. Their text is sent to Groq for analysis.
 
+### API keys
+
+Visitors can click **Add API key** to use their own Groq key. It is kept in the browser tab until the tab closes and sent through the server to Groq with each request. The server does not save it.
+
 ## Run locally
 
 Requires Python 3.12 and a [Groq API key](https://console.groq.com/keys).
@@ -39,8 +43,8 @@ Every push to `main` then updates the live site. Without an `ACCESS_CODE`, anyon
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `GROQ_API_KEY` | Yes | Groq API key |
-| `ACCESS_CODE` | No | Code visitors must enter |
+| `GROQ_API_KEY` | No | Key used for visitors who do not add their own. If it is empty, every visitor must add one |
+| `ACCESS_CODE` | No | Code visitors must enter to use the server's key |
 | `GROQ_MODEL` | No | Groq model to use instead of the default |
 
 ## Limits

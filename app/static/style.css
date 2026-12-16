@@ -26,6 +26,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .note, .meta { color: var(--muted); font-size: .9rem; }
 
 nav { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; }
+.links { display: flex; align-items: center; gap: 18px; }
+.links button { padding: 8px 14px; white-space: nowrap; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; font: 700 1.2rem var(--display); text-decoration: none; }
 
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 48px; align-items: center; padding: 32px 0 56px; }
@@ -85,6 +87,14 @@ button.remove { flex: none; padding: 4px 8px; font-size: .9rem; border: 0; }
 #access label { display: block; }
 #submit { padding: 15px 32px; font-size: 1.1rem; }
 
+#key-dialog { width: min(480px, 100% - 32px); padding: 28px; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+#key-dialog::backdrop { background: rgb(14 21 40 / .6); }
+#key-dialog h2 + p { margin: 10px 0 20px; }
+#key-dialog label { display: block; margin-bottom: 8px; font-weight: 600; }
+#key-error { color: var(--bad); }
+#key-error:not(:empty), #key-note { margin-top: 10px; }
+.dialog-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 22px; }
+
 #output { padding: 36px 0 72px; scroll-margin-top: 8px; }
 #status { font-weight: 600; }
 #status.bad, #errors { color: var(--bad); }
@@ -126,6 +136,10 @@ h3 { font-size: 1.35rem; }
   #submit { width: 100%; }
 }
 @media (max-width: 560px) {
+  nav { flex-wrap: wrap; gap: 10px; }
+  .brand { gap: 8px; font-size: 1.05rem; }
+  .links { gap: 12px; font-size: .9rem; }
+  .links button { padding: 7px 10px; font-size: .85rem; }
   #results > li { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 20px; }
   .score { display: flex; align-items: baseline; gap: 12px; }
   .score small { margin: 0; }

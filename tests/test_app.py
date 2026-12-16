@@ -13,12 +13,14 @@ from app import screener
 from app.main import app
 
 client = TestClient(app)
+used_keys = []
 JOB = json.dumps({"role": "AI Engineer", "required_skills": ["Python"]})
 
 
 @pytest.fixture(autouse=True)
 def fake_model(monkeypatch):
-    def fake(system, user, schema):
+    def fake(system, user, schema, api_key):
+        used_keys.append(api_key)
         if schema is screener.JobDescription:
             return schema(role="AI Engineer")
         assert "Knows Python" in user
@@ -80,3 +82,21 @@ def test_access_code(monkeypatch):
     assert client.post("/api/job", json=body).status_code == 401
     headers = {"X-Access-Code": "p%C3%A4ssword"}
     assert client.post("/api/job", json=body, headers=headers).status_code == 200
+
+
+def test_visitor_key(monkeypatch):
+    body = {"text": "x" * 60}
+    own_key = "gsk_" + "a" * 40
+    client.post("/api/job", json=body)
+    assert used_keys[-1] == "test"
+
+    # A visitor's own key needs no access code and works without a server key.
+    monkeypatch.setenv("ACCESS_CODE", "secret")
+    monkeypatch.setenv("GROQ_API_KEY", "")
+    assert client.get("/api/config").json()["api_key_required"] is True
+    assert client.post("/api/job", json=body, headers={"X-Groq-Key": own_key}).status_code == 200
+    assert used_keys[-1] == own_key
+
+    assert client.post("/api/job", json=body, headers={"X-Groq-Key": "bad"}).status_code == 400
+    monkeypatch.setenv("ACCESS_CODE", "")
+    assert client.post("/api/job", json=body).status_code == 400

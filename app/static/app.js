@@ -3,6 +3,9 @@ const MAX_BYTES = 4 * 1024 * 1024;
 let files = [];
 let results = [];
 let running = false;
+let config = {};
+let apiKey = "";
+try { apiKey = sessionStorage.getItem("groq-key") || ""; } catch { /* storage is blocked */ }
 
 // Text from resumes is always set with textContent, never as HTML.
 function el(tag, text, className) {
@@ -46,6 +49,7 @@ function renderFiles() {
 
 async function api(path, options) {
   options.headers = { ...options.headers, "X-Access-Code": encodeURIComponent($("code").value) };
+  if (apiKey) options.headers["X-Groq-Key"] = apiKey;
   let response;
   try {
     response = await fetch(path, options);
@@ -126,7 +130,7 @@ function renderResults() {
 
 function setRunning(value) {
   running = value;
-  for (const id of ["submit", "files", "job", "export"]) $(id).disabled = value;
+  for (const id of ["submit", "files", "job", "export", "key-open"]) $(id).disabled = value;
   renderFiles();
 }
 
@@ -134,6 +138,7 @@ $("form").onsubmit = async (event) => {
   event.preventDefault();
   if (running) return;
   if (!files.length) return setStatus("Add at least one resume.", true);
+  if (config.api_key_required && !apiKey) return openKeyDialog();
 
   results = [];
   renderResults();
@@ -204,6 +209,37 @@ $("export").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
 
-fetch("/api/config").then((r) => r.json()).then((config) => {
-  $("access").hidden = !config.access_code_required;
-}).catch(() => {});
+function openKeyDialog() {
+  $("key").value = apiKey;
+  $("key-error").textContent = "";
+  $("key-remove").hidden = !apiKey;
+  $("key-dialog").showModal();
+}
+
+function renderKey() {
+  $("key-open").textContent = apiKey ? "Using your key" : "Add API key";
+  $("access").hidden = !config.access_code_required || Boolean(apiKey);
+}
+
+function setKey(value) {
+  apiKey = value;
+  try {
+    if (value) sessionStorage.setItem("groq-key", value);
+    else sessionStorage.removeItem("groq-key");
+  } catch { /* storage is blocked, so the key lasts until the page reloads */ }
+  renderKey();
+  $("key-dialog").close();
+}
+
+$("key-open").onclick = openKeyDialog;
+$("key-cancel").onclick = () => $("key-dialog").close();
+$("key-remove").onclick = () => setKey("");
+$("key-form").onsubmit = (event) => {
+  event.preventDefault();
+  const value = $("key").value.trim();
+  if (/^gsk_[A-Za-z0-9]{20,200}$/.test(value)) setKey(value);
+  else $("key-error").textContent = "Enter a full Groq key. It starts with gsk_.";
+};
+
+renderKey();
+fetch("/api/config").then((r) => r.json()).then((value) => { config = value; renderKey(); }).catch(() => {});
