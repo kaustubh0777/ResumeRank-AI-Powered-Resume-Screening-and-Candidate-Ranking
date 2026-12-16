@@ -61,7 +61,7 @@ def test_evaluate_docx():
         ("cv.pdf", b"not a pdf", 422),
         ("cv.docx", b"not a docx", 422),
         ("empty.docx", docx_bytes(""), 422),
-        ("big.pdf", b"x" * (5 * 1024 * 1024 + 1), 413),
+        ("big.pdf", b"x" * (4 * 1024 * 1024 + 1), 413),
     ],
 )
 def test_bad_files(name, data, status):

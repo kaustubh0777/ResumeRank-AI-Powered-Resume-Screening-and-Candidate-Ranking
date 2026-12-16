@@ -1,0 +1,14 @@
+[project]
+name = "resumerank"
+version = "1.0.0"
+requires-python = ">=3.12"
+dynamic = ["dependencies"]
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }
+
+[tool.vercel]
+entrypoint = "app.main:app"

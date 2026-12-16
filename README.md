@@ -26,13 +26,12 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000. Run the tests with `python -m pytest`.
 
-## Deploy on Render
+## Deploy on Vercel
 
-1. Push this repository to GitHub.
-2. In Render, choose **New > Blueprint** and select the repository. Render reads `render.yaml`.
-3. Enter `GROQ_API_KEY`, and an `ACCESS_CODE` of your choice.
+1. Import this repository at [vercel.com/new](https://vercel.com/new).
+2. Add the `GROQ_API_KEY` environment variable and deploy.
 
-Set `ACCESS_CODE` on any public deployment. Without it, anyone with the link can use up your Groq quota.
+Every push to `main` then updates the live site. Without an `ACCESS_CODE`, anyone with the link can use the app and your Groq quota.
 
 ## Settings
 
@@ -44,6 +43,7 @@ Set `ACCESS_CODE` on any public deployment. Without it, anyone with the link can
 
 ## Limits
 
-- 5 MB per file, and the first 15 pages of a PDF
+- No limit on the number of resumes. They run one at a time, and large batches pause when Groq's rate limit is reached
+- 4 MB per file, and the first 15 pages of a PDF
 - Scanned PDFs without selectable text are not supported
 - AI scores can be wrong or biased. Use them to help a human review, not to replace it.

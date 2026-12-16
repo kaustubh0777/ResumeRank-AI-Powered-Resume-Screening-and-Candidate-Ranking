@@ -21,7 +21,7 @@ if not os.getenv("GROQ_API_KEY"):
     raise RuntimeError("GROQ_API_KEY is not set. Copy .env.example to .env and add your key.")
 
 STATIC = Path(__file__).parent / "static"
-MAX_UPLOAD = 5 * 1024 * 1024
+MAX_UPLOAD = 4 * 1024 * 1024  # Vercel rejects requests over 4.5 MB
 logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="ResumeRank")
@@ -76,7 +76,7 @@ def evaluate(
         raise HTTPException(422, "Invalid job data.")
     data = file.file.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
-        raise HTTPException(413, "File is larger than 5 MB.")
+        raise HTTPException(413, "File is larger than 4 MB.")
     return screener.evaluate_resume(parsed_job, screener.read_resume(file.filename or "", data))
 
 

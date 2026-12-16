@@ -49,7 +49,7 @@ class Evaluation(BaseModel):
 @lru_cache
 def get_client() -> Groq:
     # The SDK waits and retries by itself when Groq answers 429 (rate limit).
-    return Groq(api_key=os.environ["GROQ_API_KEY"], max_retries=4, timeout=60)
+    return Groq(api_key=os.environ["GROQ_API_KEY"], max_retries=2, timeout=60)
 
 
 def ask_json(system: str, user: str, schema: type[BaseModel]):

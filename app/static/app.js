@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 let files = [];
 let results = [];
 let running = false;
@@ -22,7 +22,7 @@ function addFiles(list) {
   const rejected = [];
   for (const file of list) {
     if (!/\.(pdf|docx)$/i.test(file.name)) rejected.push(`${file.name} is not a PDF or DOCX`);
-    else if (file.size > MAX_BYTES) rejected.push(`${file.name} is larger than 5 MB`);
+    else if (file.size > MAX_BYTES) rejected.push(`${file.name} is larger than 4 MB`);
     else if (!files.some((f) => f.name === file.name && f.size === file.size)) files.push(file);
   }
   setStatus(rejected.join(". "), true);
@@ -53,9 +53,24 @@ async function api(path, options) {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = body && typeof body.detail === "string" ? body.detail : "Request failed. Please try again.";
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: response.status });
   }
   return body;
+}
+
+// Large batches can hit the AI rate limit, so wait for it to reset and try again.
+async function apiWithRetry(path, options) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await api(path, options);
+    } catch (error) {
+      if (error.status !== 429 || attempt === 4) throw error;
+      const message = $("status").textContent;
+      setStatus("AI rate limit reached. Continuing in 30 seconds...");
+      await new Promise((resolve) => setTimeout(resolve, 30_000));
+      setStatus(message);
+    }
+  }
 }
 
 function renderJob(job) {
@@ -113,7 +128,7 @@ $("form").onsubmit = async (event) => {
   setRunning(true);
   try {
     setStatus("Reading the job description...");
-    const job = await api("/api/job", {
+    const job = await apiWithRetry("/api/job", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: $("job").value.trim() }),
@@ -127,7 +142,7 @@ $("form").onsubmit = async (event) => {
       form.append("job", JSON.stringify(job));
       form.append("file", file);
       try {
-        results.push({ ...(await api("/api/evaluate", { method: "POST", body: form })), file: file.name });
+        results.push({ ...(await apiWithRetry("/api/evaluate", { method: "POST", body: form })), file: file.name });
         renderResults();
       } catch (error) {
         $("errors").append(el("li", `${file.name}: ${error.message}`));
