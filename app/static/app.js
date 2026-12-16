@@ -15,6 +15,7 @@ function el(tag, text, className) {
 function setStatus(text, bad = false) {
   $("status").textContent = text;
   $("status").classList.toggle("bad", bad);
+  if (bad && text) $("status").scrollIntoView({ block: "nearest" });
 }
 
 function addFiles(list) {
@@ -30,6 +31,7 @@ function addFiles(list) {
 }
 
 function renderFiles() {
+  $("count").textContent = files.length ? `(${files.length} added)` : "";
   $("file-list").replaceChildren(...files.map((file) => {
     const item = el("li", null);
     const remove = el("button", "Remove", "remove");
@@ -81,12 +83,28 @@ function renderJob(job) {
   $("job-summary").hidden = false;
 }
 
+// Let cards slide to their new rank where the browser supports it.
+function showResults() {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (document.startViewTransition && !reduced) document.startViewTransition(renderResults).ready.catch(() => {});
+  else renderResults();
+}
+
+function skillRow(label, skills, className) {
+  const row = el("div", null, "skills");
+  const list = el("ul");
+  list.append(...skills.map((skill) => el("li", skill, className)));
+  row.append(el("span", label), list);
+  return row;
+}
+
 function renderResults() {
   results.sort((a, b) => b.score - a.score);
   $("results").replaceChildren(...results.map((r, index) => {
     const item = el("li");
-    const score = el("div", `${Math.round(r.score)}%`, "score");
-    score.append(el("small", `Rank ${index + 1}`));
+    item.style.viewTransitionName = `card-${r.id}`;
+    const score = el("div", null, "score");
+    score.append(el("span", `${Math.round(r.score)}%`), el("small", `Rank ${index + 1}`));
 
     const body = el("div");
     const meta = [r.email, r.phone];
@@ -95,15 +113,11 @@ function renderResults() {
     body.append(
       el("h3", r.name || r.file),
       el("p", meta.filter(Boolean).join(" | "), "meta"),
-      el("p", r.verdict),
+      el("p", r.verdict, "verdict"),
     );
-    for (const [label, skills] of [["Matches", r.matching_skills], ["Missing", r.missing_skills]]) {
-      if (!skills.length) continue;
-      const line = el("p");
-      line.append(el("strong", `${label}: `), skills.join(", "));
-      body.append(line);
-    }
-    body.append(el("p", r.file, "meta"));
+    if (r.matching_skills.length) body.append(skillRow("Matches", r.matching_skills, "has"));
+    if (r.missing_skills.length) body.append(skillRow("Missing", r.missing_skills, "lacks"));
+    body.append(el("p", r.file, "meta file"));
     item.append(score, body);
     return item;
   }));
@@ -124,8 +138,12 @@ $("form").onsubmit = async (event) => {
   results = [];
   renderResults();
   $("errors").replaceChildren();
-  $("job-summary").hidden = $("empty").hidden = true;
+  $("job-summary").hidden = true;
+  $("progress").value = 0;
+  $("progress").max = files.length;
+  $("progress").hidden = false;
   setRunning(true);
+  $("output").scrollIntoView({ block: "start" });
   try {
     setStatus("Reading the job description...");
     const job = await apiWithRetry("/api/job", {
@@ -142,16 +160,18 @@ $("form").onsubmit = async (event) => {
       form.append("job", JSON.stringify(job));
       form.append("file", file);
       try {
-        results.push({ ...(await apiWithRetry("/api/evaluate", { method: "POST", body: form })), file: file.name });
-        renderResults();
+        results.push({ ...(await apiWithRetry("/api/evaluate", { method: "POST", body: form })), file: file.name, id: index });
+        showResults();
       } catch (error) {
         $("errors").append(el("li", `${file.name}: ${error.message}`));
       }
+      $("progress").value = index + 1;
     }
     setStatus(`Done. Ranked ${results.length} of ${files.length} resumes.`);
   } catch (error) {
     setStatus(error.message, true);
   } finally {
+    $("progress").hidden = true;
     setRunning(false);
   }
 };
